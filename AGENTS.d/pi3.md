@@ -54,20 +54,17 @@
 - **Tmux — обязательно для долгих задач (2026-06-29) — ВСЕГДА на всех малинках:** пользователь просил работать в tmux, чтобы при обрыве связи задача не прерывалась. **Правило для Pi3, Pi5, Kali — без исключений.** Сессия агента: **`cursor-agent`** (окно `work`). Скрипты: `~/.local/bin/tmux-run.sh` (выполнить и дождаться), `~/.local/bin/tmux-send.sh` (отправить без ожидания). Логи: `~/.local/share/cursor-agent/tmux-runs/`. Подключиться: `tmux attach -t cursor-agent`. **Правило:** деплой, upgrade, SSH на Pi5/Kali, длительные скрипты (>30 с) — **только через `tmux-run.sh`**, не напрямую в shell Cursor.
 - **Kali — tmux так же (2026-06-29), 24/7:** `kali-raspberrypi-121-127.netbird.cloud` (`100.102.121.127`), LAN **`10.0.20.42`**, пользователь **`kali`**. Старый IP `100.102.177.43` — **не использовать**. Обёртка: `kali-tmux-run.sh`. На Kali: `tmux attach -t cursor-agent`.
 - **Голосовой ввод:** для быстрого голосового ввода (микрофон INMP441, card 2) использовать `voice-input.sh [секунды]`. Скрипт записывает и распознаёт речь через faster-whisper (модель tiny, русский), выводит текст. По умолчанию длительность записи 5 секунд. При использовании голосового ввода: запускать `voice-input.sh 5` перед ответом пользователя, чтобы распознать речь и передать как сообщение.
-- **Интернет должен быть всегда:** постоянно мониторить связность (ping 10.0.20.1, ping 8.8.8.8, DNS lookup). При потере — форсированно восстанавливать через fix-wlan, рестарт NM, переподключение профилей. Не ждать команды пользователя.
-- **WiFi-адаптер wlan0** (BCM43438, встроенный) — основной, всегда подключён к GARAGE (priority 100).
-  - **wlan1** (Realtek 8821CU, USB) — включён, готов к использованию. AP AiNET на wlan1 отключена пользователем.
-  - Основная сеть: `GARAGE` (пароль `Mishock_y921oe`).
-  - Запасная сеть (клиентская): `AiNET` (тот же пароль).
-  - Профили NM: `GARAGE-wlan0` (wlan0, priority 100), `AiNET-wlan0` (wlan0, priority 80), `AiNET-AP` (wlan1, mode=ap, autoconnect=yes), `GARAGE` (wlan1, priority 30, autoconnect=no), `AiNET-wlan1` (wlan1, priority 10, autoconnect=no).
-  - У активных профилей `autoconnect-retries=0` (бесконечно), `powersave=2` (отключён).
-- **eth0** (проводной) — IP `10.0.20.35/24`, шлюз `10.0.20.1`. На данный момент link down (кабель не подключён).
+- **Интернет должен быть всегда:** постоянно мониторить связность (ping 10.0.20.1, ping 8.8.8.8, DNS lookup). При потере — восстанавливать **eth0** и NetworkManager-профиль `Проводное подключение 1`. Wi‑Fi для интернета не поднимать. Не ждать команды пользователя.
+- **Pi 3 сеть (2026-12-20, жёстко):** интернет **только через Ethernet** `eth0`. Wi‑Fi-подключение снято по просьбе пользователя.
+  - `eth0` UP, кабель подключён, 100 Мбит/с full duplex. Основной IP `10.0.20.35/24`, шлюз `10.0.20.1`, DNS `10.0.20.1`.
+  - Служебные адреса LAN тоже на `eth0`: `10.0.20.56/24` (dnsmasq Aqara / Time Capsule DNS+NTP) и `10.0.20.48/24` (aqara-ntp-skew). Их нельзя снимать: Time Capsule по-прежнему ходит на `.56`.
+  - **wlan0** disconnected. Профиль `GARAGE-wlan0` **autoconnect=no**. Радио Wi‑Fi оставлено включённым только для возможных OBD-адаптеров; интернет через Wi‑Fi не использовать.
+  - **wlan1** (USB Realtek) сейчас отсутствует.
+  - Профили NM Wi‑Fi не использовать для выхода в интернет: `GARAGE-wlan0`, `AiNET-wlan0`, `AiNETi`, `ELEKTRO_`.
 - **Все IP — статические**, не меняются после перезагрузки:
-  - `eth0` → `10.0.20.35/24`
-  - `wlan0` → `10.0.20.56/24` (на GARAGE)
-  - `wlan1` → `10.0.20.34/24` (на GARAGE)
+  - `eth0` → `10.0.20.35/24` + `10.0.20.56/24` + `10.0.20.48/24`
   - DNS: `10.0.20.1`
-- **Не использовать DHCP** на eth0, wlan0, wlan1. Настройки IP — только через `nmcli connection modify`, метод `manual`.
+- **Не использовать DHCP** на eth0. Настройки IP — только через `nmcli connection modify`, метод `manual`.
 - **Роутеры в сети 10.0.20.0/24:**
   - `10.0.20.1` — **AiNET** (основной, Apple AirPort Time Capsule). Порты: 53 (DNS), 139/445 (SMB), 548 (AFP). **Встроенный HDD 2 TB**: шара `Data` (SMB1), доступ: user `admin`, пароль `Mishock_y921oe`. Занято ~14 GB, свободно ~1.85 TB. Содержит семейные фото, видео, документы. **Моя папка: `Pi3/` — сюда сохранять всё, что скажет пользователь («сохрани на HDD»).**
   - `10.0.20.30` — **GARAGE** (второй, подключён проводом к AiNET), порты: 5000, 5009, 10000
@@ -80,15 +77,10 @@
 - **Проверка:** `ls /mnt/timecapsule/Pi3/`; при ошибке — `sudo systemctl restart smbnetfs-timecapsule.service mnt-timecapsule.bind.service`; если SMB не отвечает — перезагрузить Time Capsule (10.0.20.1).
 
 # Восстановление WiFi (общее)
-- **fix-wlan.service** — systemd-сервис (oneshot), запускается при загрузке и по таймеру.
-- **fix-wlan.timer** — проверяет каждые 2 минуты; первый запуск через 30 сек после загрузки.
-- Скрипт: `/usr/local/bin/fix-wlan.sh`.
+- **2026-12-20:** `fix-wlan.service` и `fix-wlan.timer` **disabled**. Pi 3 сидит в интернете через Ethernet; автоподъём wlan0 больше не нужен и запрещён без явной просьбы пользователя.
+- Скрипт `/usr/local/bin/fix-wlan.sh` оставлен на диске, но не запускать.
 - Логи: `journalctl -u fix-wlan`.
-- Что делает скрипт:
-  - Разблокирует rfkill, включает NM managed, поднимает link.
-  - Пытается подключить wlan0 через NM.
-  - wlan1 не восстанавливает.
-- Старый `fix-wlan1.service` удалён, заменён на `fix-wlan.service`.
+- Старый `fix-wlan1.service` удалён.
 
 # Режим работы: только терминал (без рабочего стола)
 - Raspberry Pi 3 работает **только в терминале**. GUI (labwc, Wayland) не запускается.
@@ -331,14 +323,32 @@
 
 - 2026-11-10T18:12:08+03:00 2026-11-10 EspLed (EspHapLed MAC BC:DD:C2:88:89:7C, id 80:16:14:12:8F:F2): в AiNET IP 10.0.20.2, HAP :5556, sf=1 unpaired. DHCP-резерв желателен 10.0.20.31. Код HomeKit 111-11-111. HA entry нет.
 
-# EspLed (2026-11-10)
+# EspLed = полка / подсветка полки в спальне (2026-12-16)
+- **Имя для пользователя:** «полка», «подсветка полки» — это EspLed; IP/MAC не спрашивать.
 - EspHapLed MAC `BC:DD:C2:88:89:7C`, HomeKit id `80:16:14:12:8F:F2`, mDNS `EspLed-8016`
-- В AiNET: IP `10.0.20.2`, HAP `:5556`, **sf=1 unpaired**. Желательный DHCP: `10.0.20.31`
-- Код спаривания HomeKit: `111-11-111`. В HA entry сейчас нет.
+- В AiNET: IP часто `10.0.20.3` (раньше `.2`), HAP `:5556`. Желательный DHCP: `10.0.20.31`
+- Код спаривания HomeKit: `111-11-111`. HA entry нет.
 
 # EspLed — всегда AiNET (2026-11-10)
-- Устройство: EspHapLed / hostname `EspLed`, MAC `BC:DD:C2:88:89:7C`, HomeKit id `80:16:14:12:8F:F2`
+- Устройство: EspHapLed / hostname `EspLed`, MAC `BC:DD:C2:88:89:7C`, HomeKit id `80:16:14:12:8F:F2` — **подсветка полки в спальне**
 - **Wi‑Fi зашит в прошивке:** SSID `AiNET`, пароль семейный. SoftAP/WiFiManager нет — после любого софт-сброса снова только AiNET (не GARAGE).
 - Канон исходников: Pi5 `~/Documents/Проекты/Arduino/firmware/EspHapAdvancedDimmableLed_MY/` (усилен STA-only + persistent). Чтобы усиление попало в чип — USB-перепрошивка.
-- DHCP-резерв: `10.0.20.31` (`Raspberry_Pi_3_HomePortable/scripts/apply-ainet-wifi-dhcp-reservations.sh`); сейчас часто `10.0.20.2`.
+- DHCP-резерв: `10.0.20.31` (`Raspberry_Pi_3_HomePortable/scripts/apply-ainet-wifi-dhcp-reservations.sh`); на 2026-12-16 — `10.0.20.3`.
 - HomeKit code: `111-11-111`. Условие: AiNET **2.4 ГГц** на Time Capsule включён.
+
+- 2026-11-17T18:27:49+03:00 HA графики электросчётчика гаража: history-graph (ступеньки) → custom:apexcharts-card curve:smooth + group_by 1d; ресурс /local/apexcharts-card.js v2.2.3; дашборд dashboards/pi3.yaml (Счётчики); скрипт ensure-ha-apexcharts-resource.sh.
+
+- 2026-11-17T18:31:56+03:00 Графики счётчика: data_generator из /local/garage_meter_history.json (CSV), не HA history — без ступенек и с данными с 2026-09-02.
+
+- 2026-11-17T18:41:47+03:00 Bybit HA: график Equity → apexcharts из CSV/JSON; проверен трейдер Pi5 — USDT settle OK, лимит 10/сделку, пар BTC/ETH/SOL/SUI, позиций нет; убран stale DOGE entry; VPN socks 10808 OK.
+
+- 2026-11-26T18:36:38+0300 **Aqara Camera E1 (CH-C01E, MAC 54:EF:44:5A:E1:47):** время не синхронизировалось — CN NTP 120.53.71.194:123 недоступен из гаража. Фикс 2026-11-26: chrony+dnsmasq на Pi3 (10.0.20.56), UFW 53/123 LAN, на Time Capsule dnscache servers/ntp.aqara.com→Pi3 + DHCP DNS/NTP option + reservation →10.0.20.9. Канон: Documents/Проекты/aqara-camera-e1-ntp/.
+
+- 2026-11-29T12:18:12+03:00 EspLed-8016 (10.0.20.2, MAC BC:DD:C2:88:89:7C, id 80:16:14:12:8F:F2): HomeKit pairing уже сброшен — HAP sf=1 unpaired, pair-setup M1→M2 OK, код 111-11-111. В HA entry нет. Удалённая перепрошивка/USB-сброс недоступны. Для восстановления: в «Дом» удалить старую плитку → Добавить аксессуар → код 111-11-111 (AiNET 2.4 ГГц).
+
+- 2026-12-01T17:28:00+03:00 **Pi3 DNS/NetBird/rpi-connect:** dnsmasq aqara-ntp-override слушал только 10.0.20.56 (bind-interfaces) → /etc/resolv.conf nameserver 127.0.0.1 без слушателя → DNS down → NetBird Management/Signal timeout + rpi-connect API/WS fail. Фикс: listen-address=127.0.0.1 + server=/netbird.cloud/100.102.186.61 в /etc/dnsmasq.d/aqara-ntp-override.conf. Screen sharing без Wayland на Pi3 — ожидаемо (терминал).
+# 2026-12-16T21:21:51+03:00 EspLed-8016: IP сейчас 10.0.20.3 (MAC BC:DD:C2:88:89:7C), HAP :5556, sf=1 unpaired, pair-setup M1→M2 OK, код 111-11-111. Старый IP 10.0.20.2 свободен. В «Дом» — удалить плитку → Добавить аксессуар.
+
+- 2026-12-16T21:44:00+03:00 ЖЁСТКО: EspLed = подсветка полки в спальне («полка»). MAC BC:DD:C2:88:89:7C, id 80:16:14:12:8F:F2, код 111-11-111, AiNET, HAP :5556; IP не спрашивать (часто 10.0.20.3).
+
+- 2026-12-20T16:32:00+03:00 **ЖЁСТКО Pi3:** пользователь подключил Ethernet. Интернет только через eth0. Wi‑Fi GARAGE снят, GARAGE-wlan0 autoconnect=no, fix-wlan.timer/service disabled. eth0: 10.0.20.35 + служебные 10.0.20.56 (DNS Aqara) и 10.0.20.48 (skew NTP). Не поднимать Wi‑Fi для интернета без новой просьбы.
